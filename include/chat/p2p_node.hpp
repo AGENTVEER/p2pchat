@@ -18,8 +18,13 @@
 #include <memory>
 #include <string>
 
+#include <spdlog/spdlog.h>
+#include <spdlog/fmt/ostr.h>
+
 #include "common/config.hpp"
 #include "common/types.hpp"
+#include "chat/message_router.hpp"
+#include "chat/file_transfer.hpp"
 #include "crypto/crypto_manager.hpp"
 
 // Forward declarations to keep header light

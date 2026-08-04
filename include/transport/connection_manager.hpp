@@ -21,6 +21,7 @@
 #include <boost/asio/awaitable.hpp>
 
 #include "common/types.hpp"
+#include "common/config.hpp"
 #include "transport/connection.hpp"
 #include "crypto/crypto_manager.hpp"
 

@@ -65,7 +65,7 @@ struct NodeId {
                 uint8_t b = data[i];
                 int lz = 0;
                 while ((b & 0x80) == 0) { b <<= 1; ++lz; }
-                return static_cast<int>(i * 8 + lz);
+                return static_cast<int>(i * 8) + static_cast<int>(lz);;
             }
         }
         return static_cast<int>(SIZE * 8);

@@ -31,8 +31,8 @@ static std::string generate_uuid() {
     uint64_t ab = dist(gen);
     uint64_t cd = dist(gen);
 
-    ab = (ab & 0xFFFFFFFFFFFF0FFF_ULL) | 0x0000000000004000_ULL;
-    cd = (cd & 0x3FFFFFFFFFFFFFFF_ULL) | 0x8000000000000000_ULL;
+    ab = (ab & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL;
+    cd = (cd & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
 
     char buf[37];
     std::snprintf(buf, sizeof(buf),
@@ -41,7 +41,7 @@ static std::string generate_uuid() {
         static_cast<uint32_t>((ab >> 16) & 0xFFFF),
         static_cast<uint32_t>(ab & 0xFFFF),
         static_cast<uint32_t>(cd >> 48),
-        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFF_ULL));
+        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFFULL));
     return std::string(buf);
 }
 
@@ -137,7 +137,7 @@ awaitable<void> FileTransferManager::do_send(
 {
     (void)recipient_pk;
     // 1. Send FileTransferRequest
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
@@ -170,7 +170,7 @@ awaitable<void> FileTransferManager::do_send(
         auto enc = crypto_.encrypt_raw(current_chunk, tx->file_key);
         Bytes c_hash = hash_chunk(current_chunk);
 
-        p2p::Envelope c_env;
+        p2p::proto::Envelope c_env;
         c_env.set_version(PROTOCOL_VERSION);
         c_env.set_message_id(crypto_.random_uint64());
         c_env.set_timestamp_ms(now_ms());
@@ -300,7 +300,7 @@ void FileTransferManager::handle_ack(const NodeId& from,
                                      uint32_t chunk_index,
                                      bool ok)
 {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());

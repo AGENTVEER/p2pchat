@@ -6,6 +6,7 @@
 #include "dht/routing_table.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <stdexcept>
 
 namespace p2p::dht {

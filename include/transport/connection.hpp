@@ -27,6 +27,9 @@
 #include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
 
+#include <spdlog/spdlog.h>
+#include <spdlog/fmt/ostr.h>
+
 #include "common/types.hpp"
 #include "crypto/crypto_manager.hpp"
 
@@ -76,7 +79,7 @@ using StateChangeHandler  = std::function<void(NodeId, ConnectionState)>;
 class Connection : public std::enable_shared_from_this<Connection> {
 public:
     using TcpSocket = boost::asio::ip::tcp::socket;
-    using Strand    = boost::asio::strand<boost::asio::io_context::executor_type>;
+    using Strand    = boost::asio::strand<boost::asio::any_io_executor>;
     using Timer     = boost::asio::steady_timer;
     using Executor  = boost::asio::io_context::executor_type;
 

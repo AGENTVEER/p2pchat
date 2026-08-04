@@ -4,7 +4,10 @@
 # ============================================================
 
 find_package(Protobuf REQUIRED)
-include(${Protobuf_USE_FILE})
+
+if(Protobuf_USE_FILE)
+    include(${Protobuf_USE_FILE})
+endif()
 
 set(PROTO_SOURCES "${CMAKE_SOURCE_DIR}/proto/p2p.proto")
 set(PROTO_OUT_DIR "${CMAKE_BINARY_DIR}/proto_gen")

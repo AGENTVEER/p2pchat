@@ -11,6 +11,9 @@
 #include <boost/asio/detached.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/read.hpp>
+#include <boost/asio/write.hpp>
+#include <boost/asio/connect.hpp>
 
 #include "common/config.hpp"
 #include "common/logger.hpp"
@@ -85,7 +88,7 @@ awaitable<void> ConnectionManager::perform_handshake_server(
         Bytes payload(hdr.length);
         co_await asio::async_read(sock, asio::buffer(payload), use_awaitable);
 
-        p2p::Envelope env;
+        p2p::proto::Envelope env;
         if (!env.ParseFromArray(payload.data(), static_cast<int>(payload.size()))) {
             logger_->warn("Server handshake: failed to parse envelope");
             co_return;
@@ -135,7 +138,7 @@ awaitable<void> ConnectionManager::perform_handshake_server(
             initiator_nonce, my_nonce);
 
         // 2. Send HandshakeResponse
-        p2p::Envelope resp_env;
+        p2p::proto::Envelope resp_env;
         resp_env.set_version(PROTOCOL_VERSION);
         resp_env.set_message_id(crypto_.random_uint64());
         resp_env.set_timestamp_ms(now_ms());
@@ -246,7 +249,7 @@ ConnectionManager::perform_handshake_client(
     auto my_nonce    = crypto_.random_bytes(24);
 
     // Build HandshakeRequest
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
@@ -290,7 +293,7 @@ ConnectionManager::perform_handshake_client(
     Bytes resp_payload(resp_hdr.length);
     co_await asio::async_read(sock, asio::buffer(resp_payload), use_awaitable);
 
-    p2p::Envelope resp_env;
+    p2p::proto::Envelope resp_env;
     if (!resp_env.ParseFromArray(resp_payload.data(),
                                  static_cast<int>(resp_payload.size()))) {
         throw std::runtime_error("Client handshake: failed to parse response");

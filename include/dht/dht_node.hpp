@@ -32,7 +32,11 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
 
+#include <spdlog/spdlog.h>
+#include <spdlog/fmt/ostr.h>
+
 #include "common/types.hpp"
+#include "common/config.hpp"
 #include "dht/routing_table.hpp"
 
 namespace p2p::transport { class ConnectionManager; }

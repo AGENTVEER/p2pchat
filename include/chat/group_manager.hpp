@@ -16,6 +16,9 @@
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/io_context.hpp>
 
+#include <spdlog/spdlog.h>
+#include <spdlog/fmt/ostr.h>
+
 #include "common/types.hpp"
 #include "crypto/crypto_manager.hpp"
 #include "storage/database.hpp"

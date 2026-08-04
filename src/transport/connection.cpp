@@ -17,6 +17,10 @@
 #include <boost/asio/read.hpp>
 #include <boost/asio/use_awaitable.hpp>
 #include <boost/asio/write.hpp>
+#include <boost/asio/redirect_error.hpp>
+#include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/co_spawn.hpp>
+#include <boost/asio/detached.hpp>
 
 #include <zlib.h>
 
@@ -74,10 +78,7 @@ Connection::Connection(TcpSocket                        sock,
                        bool                             compression_enabled,
                        std::shared_ptr<spdlog::logger>  logger)
     : socket_(std::move(sock))
-    , strand_(asio::make_strand(
-          static_cast<asio::io_context&>(
-              static_cast<asio::io_context::executor_type&>(
-                  socket_.get_executor()).context())))
+    , strand_(asio::make_strand(socket_.get_executor()))
     , heartbeat_timer_(strand_)
     , timeout_timer_(strand_)
     , remote_id_(remote_id)

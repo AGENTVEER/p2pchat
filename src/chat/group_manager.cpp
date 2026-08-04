@@ -29,8 +29,8 @@ static std::string generate_uuid() {
     uint64_t ab = dist(gen);
     uint64_t cd = dist(gen);
 
-    ab = (ab & 0xFFFFFFFFFFFF0FFF_ULL) | 0x0000000000004000_ULL;
-    cd = (cd & 0x3FFFFFFFFFFFFFFF_ULL) | 0x8000000000000000_ULL;
+    ab = (ab & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL;
+    cd = (cd & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
 
     char buf[37];
     std::snprintf(buf, sizeof(buf),
@@ -39,7 +39,7 @@ static std::string generate_uuid() {
         static_cast<uint32_t>((ab >> 16) & 0xFFFF),
         static_cast<uint32_t>(ab & 0xFFFF),
         static_cast<uint32_t>(cd >> 48),
-        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFF_ULL));
+        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFFULL));
     return std::string(buf);
 }
 
@@ -130,7 +130,7 @@ awaitable<void> GroupManager::add_member(
 
     co_await send_membership_update(
         new_member, member_pk, it->second,
-        p2p::GroupEventType::MEMBER_ADDED, new_member);
+        p2p::proto::GroupEventType::MEMBER_ADDED, new_member);
 }
 
 awaitable<void> GroupManager::remove_member(
@@ -220,14 +220,14 @@ awaitable<void> GroupManager::send_membership_update(
     uint8_t event_type,
     const NodeId& affected_id)
 {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
 
     auto* mem = env.mutable_group_mem();
     mem->set_group_id(group.group_id);
-    mem->set_event(static_cast<p2p::GroupEventType>(event_type));
+    mem->set_event(static_cast<p2p::proto::GroupEventType>(event_type));
     mem->mutable_affected_id()->set_id(
         std::string(reinterpret_cast<const char*>(affected_id.data.data()), affected_id.data.size()));
 

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.26)
 project(p2p_chat
     VERSION 1.0.0
     DESCRIPTION "Distributed Peer-to-Peer Chat Application"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 # ============================================================

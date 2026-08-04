@@ -25,6 +25,7 @@
 #include <boost/asio/steady_timer.hpp>
 
 #include "common/types.hpp"
+#include "common/config.hpp"
 #include "nat/stun_client.hpp"
 
 namespace p2p::nat {

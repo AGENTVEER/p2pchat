@@ -8,6 +8,7 @@
 #include "common/logger.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <chrono>
 #include <set>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/detached.hpp>
 #include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/redirect_error.hpp>
 
 // Protobuf
 #include "p2p.pb.h"
@@ -31,7 +33,7 @@ static std::string bytes_to_key(ByteSpan b) {
     return std::string(reinterpret_cast<const char*>(b.data()), b.size());
 }
 
-static NodeInfo node_info_from_proto(const p2p::NodeInfo& pni) {
+static NodeInfo node_info_from_proto(const p2p::proto::NodeInfo& pni) {
     NodeInfo ni;
     if (pni.id().id().size() == NodeId::SIZE) {
         ni.id = NodeId::from_bytes(
@@ -44,8 +46,8 @@ static NodeInfo node_info_from_proto(const p2p::NodeInfo& pni) {
     return ni;
 }
 
-static p2p::NodeInfo node_info_to_proto(const NodeInfo& ni) {
-    p2p::NodeInfo pni;
+static p2p::proto::NodeInfo node_info_to_proto(const NodeInfo& ni) {
+    p2p::proto::NodeInfo pni;
     pni.mutable_id()->set_id(
         std::string(reinterpret_cast<const char*>(ni.id.data.data()),
                     ni.id.data.size()));
@@ -135,7 +137,7 @@ void DhtNode::handle_ping(const NodeId& from, uint64_t rpc_id) {
     sender.id = from;
 
     // Build PONG envelope
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(next_rpc_id());
     env.set_timestamp_ms(now_ms());
@@ -166,7 +168,7 @@ void DhtNode::handle_find_node(const NodeId& from, uint64_t rpc_id,
 {
     auto closest = routing_table_.find_closest(target, cfg_.kademlia_k);
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(next_rpc_id());
     env.set_timestamp_ms(now_ms());
@@ -189,7 +191,7 @@ void DhtNode::handle_find_value(const NodeId& from, uint64_t rpc_id,
 {
     auto local = get_local(key);
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(next_rpc_id());
     env.set_timestamp_ms(now_ms());
@@ -230,7 +232,7 @@ void DhtNode::handle_store(const NodeId& from, uint64_t rpc_id,
         store_[k]             = std::move(sv);
     }
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(next_rpc_id());
     env.set_timestamp_ms(now_ms());
@@ -439,7 +441,7 @@ awaitable<bool> DhtNode::ping(const NodeInfo& node) {
     auto conn = co_await conns_.dial(node, {});  // identity filled by ConnMgr
     if (!conn) co_return false;
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     uint64_t rpc_id = next_rpc_id();
     env.set_message_id(rpc_id);
@@ -492,11 +494,11 @@ awaitable<std::vector<NodeInfo>> DhtNode::rpc_find_node(
     auto conn = co_await conns_.dial(peer, {});
     if (!conn) {
         routing_table_.node_failed(peer.id);
-        co_return {};
+        co_return std::vector<p2p::NodeInfo>{};
     }
 
     uint64_t rpc_id = next_rpc_id();
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(rpc_id);
     env.set_timestamp_ms(now_ms());
@@ -525,10 +527,10 @@ awaitable<std::pair<bool, std::optional<Bytes>>>
 DhtNode::rpc_find_value(const NodeInfo& peer, ByteSpan key)
 {
     auto conn = co_await conns_.dial(peer, {});
-    if (!conn) co_return {false, std::nullopt};
+    if (!conn) co_return std::make_pair(false, std::nullopt);
 
     uint64_t rpc_id = next_rpc_id();
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(rpc_id);
     env.set_timestamp_ms(now_ms());
@@ -541,7 +543,7 @@ DhtNode::rpc_find_value(const NodeInfo& peer, ByteSpan key)
     conn->send(Bytes(serialized.begin(), serialized.end()));
 
     // Local check (response is async; for simplicity return not-found)
-    co_return {false, std::nullopt};
+    co_return std::make_pair(false, std::nullopt);
 }
 
 // ── rpc_store ─────────────────────────────────────────────────
@@ -553,7 +555,7 @@ awaitable<bool> DhtNode::rpc_store(
     if (!conn) co_return false;
 
     uint64_t rpc_id = next_rpc_id();
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(rpc_id);
     env.set_timestamp_ms(now_ms());

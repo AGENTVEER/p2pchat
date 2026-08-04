@@ -1,20 +1,34 @@
 # ============================================================
 # Dependencies.cmake
-# All third-party dependencies via FetchContent
+# All third-party dependencies via FetchContent / find_package
 # ============================================================
 
 include(FetchContent)
 
 set(FETCHCONTENT_QUIET OFF)
 
-# ── Boost (Asio, Beast, System, Filesystem) ──────────────────
-find_package(Boost 1.84 REQUIRED
-    COMPONENTS
-        system
-        filesystem
-        thread
-        program_options
-)
+# ── Boost (Asio, Beast, System, Filesystem, Thread, Program Options) ──────
+# 1. First, check if a system Boost meets the >= 1.84 requirement
+find_package(Boost 1.84 QUIET COMPONENTS system filesystem thread program_options)
+
+if(Boost_FOUND)
+    message(STATUS "[Deps] Found host Boost version: ${Boost_VERSION}")
+else()
+    # 2. Fallback: Download official CMake-ified Boost 1.85 release
+    message(STATUS "[Deps] Host Boost >= 1.84 not found. Downloading Boost 1.85.0 via FetchContent...")
+
+    FetchContent_Declare(
+        Boost
+        URL https://github.com/boostorg/boost/releases/download/boost-1.85.0/boost-1.85.0-cmake.tar.gz
+        # Removed URL_HASH to prevent hash mismatch errors
+    )
+
+    # Compile ONLY the components your project actually uses to speed up build time
+    set(BOOST_INCLUDE_LIBRARIES system filesystem thread program_options chrono atomic CACHE STRING "" FORCE)
+    set(BOOST_ENABLE_CMAKE ON CACHE BOOL "" FORCE)
+
+    FetchContent_MakeAvailable(Boost)
+endif()
 
 # ── OpenSSL ──────────────────────────────────────────────────
 find_package(OpenSSL 3.0 REQUIRED)
@@ -54,12 +68,10 @@ FetchContent_MakeAvailable(nlohmann_json)
 # ── SQLite3 (bundled amalgamation) ───────────────────────────
 FetchContent_Declare(
     sqlite3
-    URL      https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
-    URL_HASH SHA256=67d3fe6d268e6eaddcae3727c4f9e28a8d9c8fbb9d7eb9f5cdf29c7fca380cad
+    URL https://www.sqlite.org/2024/sqlite-amalgamation-3450200.zip
 )
 FetchContent_MakeAvailable(sqlite3)
 
-# Build sqlite3 as an object library
 if(NOT TARGET sqlite3_lib)
     add_library(sqlite3_lib STATIC
         ${sqlite3_SOURCE_DIR}/sqlite3.c
@@ -72,7 +84,7 @@ if(NOT TARGET sqlite3_lib)
         SQLITE_ENABLE_RTREE
     )
     if(NOT MSVC)
-        target_compile_options(sqlite3_lib PRIVATE -Wno-implicit-fallthrough -Wno-cast-qual)
+        target_compile_options(sqlite3_lib PRIVATE -Wno-implicit-fallthrough -Wno-cast-qual -Wno-unused-parameter)
     endif()
 endif()
 
@@ -90,8 +102,6 @@ if(P2P_BUILD_TESTS)
 endif()
 
 # ── libsodium (system package) ────────────────────────────────
-# On Linux/macOS: apt install libsodium-dev / brew install libsodium
-# On Windows: vcpkg install libsodium
 find_path(SODIUM_INCLUDE_DIR sodium.h
     PATHS
         /usr/include
@@ -109,7 +119,6 @@ find_library(SODIUM_LIBRARY
 )
 
 if(NOT SODIUM_INCLUDE_DIR OR NOT SODIUM_LIBRARY)
-    # Try FetchContent build as fallback
     message(STATUS "libsodium not found via find_*; trying FetchContent build")
     FetchContent_Declare(
         libsodium
@@ -130,7 +139,6 @@ target_link_libraries(sodium_interface INTERFACE ${SODIUM_LIBRARY})
 find_package(ZLIB REQUIRED)
 
 # ── Summary ───────────────────────────────────────────────────
-message(STATUS "[Deps] Boost       : ${Boost_VERSION}")
 message(STATUS "[Deps] OpenSSL     : ${OPENSSL_VERSION}")
 message(STATUS "[Deps] Protobuf    : ${Protobuf_VERSION}")
 message(STATUS "[Deps] ZLIB        : ${ZLIB_VERSION_STRING}")

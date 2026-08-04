@@ -11,6 +11,7 @@
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/detached.hpp>
 #include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/redirect_error.hpp>
 
 #include "transport/connection_manager.hpp"
 #include "dht/dht_node.hpp"
@@ -32,8 +33,8 @@ static std::string generate_uuid() {
     uint64_t cd = dist(gen);
 
     // Set UUID v4 variant/version bits
-    ab = (ab & 0xFFFFFFFFFFFF0FFF_ULL) | 0x0000000000004000_ULL;
-    cd = (cd & 0x3FFFFFFFFFFFFFFF_ULL) | 0x8000000000000000_ULL;
+    ab = (ab & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL;
+    cd = (cd & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
 
     char buf[37];
     std::snprintf(buf, sizeof(buf),
@@ -42,7 +43,7 @@ static std::string generate_uuid() {
         static_cast<uint32_t>((ab >> 16) & 0xFFFF),
         static_cast<uint32_t>(ab & 0xFFFF),
         static_cast<uint32_t>(cd >> 48),
-        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFF_ULL));
+        static_cast<unsigned long long>(cd & 0xFFFFFFFFFFFFULL));
     return std::string(buf);
 }
 
@@ -150,7 +151,7 @@ Bytes MessageRouter::build_private_envelope(
     std::string_view plaintext,
     const std::string& message_id)
 {
-    p2p::ChatMessageContent content;
+    p2p::proto::ChatMessageContent content;
     content.set_text(std::string(plaintext));
     std::string serialized_content;
     content.SerializeToString(&serialized_content);
@@ -161,7 +162,7 @@ Bytes MessageRouter::build_private_envelope(
         ByteSpan(reinterpret_cast<const uint8_t*>(serialized_content.data()), serialized_content.size()),
         key);
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
@@ -192,7 +193,7 @@ awaitable<std::string> MessageRouter::send_group(
         co_return "";
     }
 
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
@@ -230,7 +231,7 @@ awaitable<std::string> MessageRouter::send_group(
 // ── Inbound Dispatcher ────────────────────────────────────────
 
 void MessageRouter::dispatch_inbound(const NodeId& from, Bytes raw) {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     if (!env.ParseFromArray(raw.data(), static_cast<int>(raw.size()))) {
         logger_->warn("Failed to parse inbound Envelope");
         return;
@@ -315,13 +316,13 @@ void MessageRouter::handle_ack(const NodeId& /*from*/, const std::string& messag
 // ── Presence & Aux Signaling ──────────────────────────────────
 
 awaitable<void> MessageRouter::broadcast_presence(PresenceStatus status) {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
 
     auto* pres = env.mutable_presence();
-    pres->set_status(static_cast<p2p::PresenceStatus>(status));
+    pres->set_status(static_cast<p2p::proto::PresenceStatus>(status));
     pres->set_last_seen_ms(now_ms());
 
     std::string serialized;
@@ -331,7 +332,7 @@ awaitable<void> MessageRouter::broadcast_presence(PresenceStatus status) {
 }
 
 awaitable<void> MessageRouter::send_typing(const NodeId& to, bool is_typing) {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
@@ -346,14 +347,14 @@ awaitable<void> MessageRouter::send_typing(const NodeId& to, bool is_typing) {
 }
 
 awaitable<void> MessageRouter::send_read_receipt(const NodeId& to, const std::string& msg_id) {
-    p2p::Envelope env;
+    p2p::proto::Envelope env;
     env.set_version(PROTOCOL_VERSION);
     env.set_message_id(crypto_.random_uint64());
     env.set_timestamp_ms(now_ms());
 
     auto* ack = env.mutable_ack();
     ack->set_message_id(msg_id);
-    ack->set_status(p2p::DeliveryStatus::DELIVERED);
+    ack->set_status(p2p::proto::DeliveryStatus::DELIVERED);
 
     std::string serialized;
     env.SerializeToString(&serialized);
@@ -395,6 +396,8 @@ awaitable<void> MessageRouter::retry_loop() {
             }
         }
     }
+    
+    co_return;
 }
 
 } // namespace p2p::chat
