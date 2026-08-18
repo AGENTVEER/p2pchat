@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package p2p.proto;
+
+enum TransferStatusProto {
+    TRANSFER_PENDING = 0;
+    TRANSFER_ACTIVE = 1;
+    TRANSFER_PAUSED = 2;
+    TRANSFER_VERIFYING = 3;
+    TRANSFER_COMPLETE = 4;
+    TRANSFER_FAILED = 5;
+    TRANSFER_ABORTED = 6;
+}
+
+enum TransferDirectionProto {
+    TRANSFER_DIR_SEND = 0;
+    TRANSFER_DIR_RECEIVE = 1;
+}
+
+message FileOfferProto {
+    bytes transfer_id = 1;
+    string file_name = 2;
+    uint64 file_size = 3;
+    uint32 total_chunks = 4;
+    string sha256 = 5;
+    bytes resume_bitfield = 6; // optional bitfield for resume
+}
+
+message FileChunkProto {
+    bytes transfer_id = 1;
+    uint32 index = 2;
+    bytes data = 3;
+    string sha256 = 4;
+}
+
+message FileChunkAckProto {
+    bytes transfer_id = 1;
+    uint32 chunk_index = 2;
+}
+
+message FileTransferControlProto {
+    bytes transfer_id = 1;
+    enum Action {
+        ACTION_ACCEPT = 0;
+        ACTION_REJECT = 1;
+        ACTION_PAUSE = 2;
+        ACTION_RESUME = 3;
+        ACTION_CANCEL = 4;
+    }
+    Action action = 2;
+}

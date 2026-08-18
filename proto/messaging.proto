@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package p2p.proto;
+
+import "common.proto";
+
+message MessageContentProto {
+    string text = 1;
+}
+
+message MessageProto {
+    bytes message_id = 1;      // 16 bytes
+    bytes conversation_id = 2; // 16 bytes
+    bytes sender = 3;          // 20 bytes
+    MessageContentProto content = 4;
+    int64 timestamp = 5;
+}
+
+message MessageEnvelopeProto {
+    bytes message_id = 1;
+    bytes sender = 2;
+    bytes conversation_id = 3;
+    MessageType type = 4;
+    int64 timestamp = 5;
+    bytes payload = 6;
+}
+
+message TypingIndicatorProto {
+    bytes conversation_id = 1;
+    bytes peer_id = 2;
+    bool is_typing = 3;
+}

@@ -1,1 +1,27 @@
-build/*
+# Build outputs
+build/
+bin/
+lib/
+out/
+.cache/
+
+# IDE & Editor files
+.vscode/
+.vs/
+*.user
+*.suo
+compile_commands.json
+.idea/
+
+# vcpkg
+vcpkg_installed/
+vcpkg/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.tmp
+*.db-journal
+*.db-wal
+*.db-shm
+*.db

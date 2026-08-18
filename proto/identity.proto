@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package p2p.proto;
+
+message NodeIdentityProto {
+    bytes peer_id = 1;     // 20 bytes
+    bytes public_key = 2;  // 32 bytes (Ed25519)
+}
+
+message IdentityProfileProto {
+    string alias = 1;
+}
+
+message HandshakePayloadProto {
+    bytes peer_id = 1;
+    bytes ephemeral_pubkey = 2; // 32 bytes (X25519)
+    bytes signature = 3;        // 64 bytes (Ed25519 signature of ephemeral_pubkey)
+    int64 timestamp = 4;
+}
+
+message RekeyPayloadProto {
+    bytes next_key_params = 1;
+    uint64 sequence = 2;
+}

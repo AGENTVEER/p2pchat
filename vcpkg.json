@@ -1,0 +1,13 @@
+{
+  "name": "p2p-chat",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "boost-asio",
+    "boost-system",
+    "libsodium",
+    "sqlite3",
+    "spdlog",
+    "protobuf",
+    "gtest"
+  ]
+}
