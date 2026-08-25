@@ -2,38 +2,20 @@ syntax = "proto3";
 
 package p2p.proto;
 
-enum MessageType {
-    MSG_TYPE_UNSPECIFIED = 0;
-    MSG_TYPE_HANDSHAKE = 1;
-    MSG_TYPE_PING = 2;
-    MSG_TYPE_PONG = 3;
-    MSG_TYPE_CHAT = 4;
-    MSG_TYPE_GROUP = 5;
-    MSG_TYPE_FILE_OFFER = 6;
-    MSG_TYPE_FILE_CHUNK = 7;
-    MSG_TYPE_FILE_CHUNK_ACK = 8;
-    MSG_TYPE_ACK = 9;
-    MSG_TYPE_TYPING = 10;
-    MSG_TYPE_REKEY = 11;
+message PeerIdProto {
+  bytes value = 1; // 20 bytes
 }
 
-enum TransportType {
-    TRANSPORT_UNSPECIFIED = 0;
-    TRANSPORT_TCP = 1;
-    TRANSPORT_UDP = 2;
-    TRANSPORT_QUIC = 3;
+message PublicKeyProto {
+  bytes value = 1; // 32 bytes
 }
 
-message FrameHeader {
-    uint32 version = 1;
-    MessageType type = 2;
-    uint32 payload_length = 3;
-    uint32 checksum = 4;
+message TimestampProto {
+  int64 epoch_ms = 1;
 }
 
-message WireFrame {
-    FrameHeader header = 1;
-    bytes payload = 2;
-    bytes nonce = 3;     // 12 bytes
-    bytes auth_tag = 4;  // 16 bytes
+message PeerEndpointProto {
+  string address = 1;
+  uint32 port = 2;
+  string transport = 3; // "TCP", "UDP", "QUIC"
 }

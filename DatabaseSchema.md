@@ -1,8 +1,5 @@
-# P2P Chat Application — Database Schema (v7)
+# P2P Chat Application — Database Schema
 
-> SQLite persistence layer aligned with ClassDiagram v7. All `bytes16`, `bytes20`, `bytes32` values are stored as `BLOB`. Timestamps are `INTEGER` (Unix Epoch MS). All repositories acquire connections from `DatabaseConnectionPool`.
-
----
 
 ## 1. Identity & Profile
 ```sql
@@ -20,8 +17,6 @@ CREATE TABLE profile (
 );
 ```
 
----
-
 ## 2. Peer Management
 ```sql
 -- SqlitePeerRepository
@@ -37,8 +32,6 @@ CREATE TABLE peers (
 CREATE INDEX idx_peers_last_seen ON peers(last_seen);
 CREATE INDEX idx_peers_fail_count ON peers(fail_count);
 ```
-
----
 
 ## 3. Messaging & Conversations
 ```sql
@@ -62,7 +55,7 @@ CREATE TABLE messages (
 
 CREATE INDEX idx_messages_conversation ON messages(conversation_id, timestamp DESC);
 
--- Per-peer delivery state tracking (v7: supports group chat multi-peer ACKs)
+-- Per-peer delivery state tracking (supports group chat multi-peer ACKs)
 CREATE TABLE message_delivery_states (
     message_id     BLOB NOT NULL,       -- 16 bytes
     peer_id        BLOB NOT NULL,       -- 20 bytes (target recipient)
@@ -74,8 +67,6 @@ CREATE TABLE message_delivery_states (
 
 CREATE INDEX idx_delivery_state ON message_delivery_states(delivery_state);
 ```
-
----
 
 ## 4. Group Chat
 ```sql
@@ -107,11 +98,9 @@ CREATE TABLE group_keys (
 );
 ```
 
----
-
 ## 5. File Transfers
 ```sql
--- SqliteFileTransferRepository (v7: bitfield replaces chunksDone integer)
+-- SqliteFileTransferRepository (bitfield replaces chunksDone integer)
 CREATE TABLE file_transfers (
     transfer_id  BLOB PRIMARY KEY,     -- 16 bytes (UUID)
     peer_id      BLOB NOT NULL,        -- 20 bytes
@@ -128,8 +117,6 @@ CREATE INDEX idx_transfers_status ON file_transfers(status);
 CREATE INDEX idx_transfers_peer   ON file_transfers(peer_id);
 ```
 
----
-
 ## 6. Delivery & Offline Store
 ```sql
 -- SqliteOfflineMessageStore
@@ -145,8 +132,6 @@ CREATE TABLE offline_messages (
 CREATE INDEX idx_offline_peer   ON offline_messages(peer_id);
 CREATE INDEX idx_offline_expiry ON offline_messages(expires_at);
 ```
-
----
 
 ## 7. DHT Storage (Optional — persistent across restarts)
 ```sql
@@ -166,8 +151,6 @@ CREATE TABLE dht_quota_usage (
     bytes_used  INTEGER NOT NULL DEFAULT 0
 );
 ```
-
----
 
 ## Schema Migration
 

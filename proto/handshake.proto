@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package p2p.proto;
+
+import "common.proto";
+
+message HandshakeInitProto {
+  uint32 version = 1;
+  PublicKeyProto ephemeral_public_key = 2; // X25519 public key (32 bytes)
+  NodeIdentityProto identity = 3;          // Ed25519 identity
+  bytes signature = 4;                     // Ed25519 signature of (ephemeral_public_key || timestamp)
+  TimestampProto timestamp = 5;
+}
+
+message HandshakeResponseProto {
+  uint32 version = 1;
+  PublicKeyProto ephemeral_public_key = 2;
+  NodeIdentityProto identity = 3;
+  bytes signature = 4;
+  TimestampProto timestamp = 5;
+  bytes session_id = 6;                    // 16 bytes session UUID
+}

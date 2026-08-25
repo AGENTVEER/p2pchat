@@ -1,13 +1,41 @@
 {
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "p2p-chat",
-  "version-string": "1.0.0",
+  "version": "0.1.0",
+  "description": "Production-quality C++23 P2P chat application",
   "dependencies": [
-    "boost-asio",
-    "boost-system",
-    "libsodium",
-    "sqlite3",
-    "spdlog",
-    "protobuf",
-    "gtest"
-  ]
+    {
+      "name": "boost-asio",
+      "version>=": "1.86.0"
+    },
+    {
+      "name": "boost-system",
+      "version>=": "1.86.0"
+    },
+    {
+      "name": "libsodium",
+      "version>=": "1.0.20"
+    },
+    {
+      "name": "sqlite3",
+      "version>=": "3.47.0"
+    },
+    {
+      "name": "spdlog",
+      "version>=": "1.14.1"
+    },
+    {
+      "name": "protobuf",
+      "version>=": "5.27.0"
+    },
+    {
+      "name": "gtest",
+      "version>=": "1.15.2"
+    },
+    {
+      "name": "nlohmann-json",
+      "version>=": "3.11.3"
+    }
+  ],
+  "builtin-baseline": "3508985146f1b1d248c67ead13f8f54be5b4f5da"
 }

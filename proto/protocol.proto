@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package p2p.proto;
+
+message FrameHeaderProto {
+  uint32 version = 1;
+  uint32 type = 2;
+  uint32 payload_length = 3;
+  uint32 checksum = 4;
+}
+
+message FrameProto {
+  FrameHeaderProto header = 1;
+  bytes payload = 2;
+  bytes nonce = 3;
+  bytes auth_tag = 4;
+}

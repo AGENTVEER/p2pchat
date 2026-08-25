@@ -1,86 +1,170 @@
-# P2P Encrypted Chat Application (C++23)
+# P2P Chat — C++23 Production-Quality P2P Application
 
-A high-performance, modular, secure Peer-to-Peer Encrypted Chat Application implemented in modern standard **C++23** following Staff/Principal-level low-level design specifications.
-
----
-
-## 🌟 Key Architectural Features
-
-- **Decoupled Domain Layer**: Pure business logic (`Message`, `Group`, `FileTransfer`, `PeerRecord`) with zero infrastructure dependencies.
-- **Asynchronous Boost.Asio Networking**: Fully non-blocking I/O with `io_context`, executors, strands, and thread-pooled frame dispatching.
-- **Libsodium Cryptography**: Mutual X25519-Ed25519 authentication, ChaCha20-Poly1305 AEAD payload encryption, HKDF key derivation, replay protection window, and sequence-bound session rekeying.
-- **Sliding-Window File Transfers**: Backpressure flow control with out-of-order chunk bitfields and reliable crash resumption.
-- **Kademlia DHT Overlay**: Quota-enforced storage and cryptographically signed UDP datagrams for Eclipse attack mitigation.
-- **SQLite3 Persistence**: Thread-safe connection pool with WAL mode (`PRAGMA journal_mode = WAL`), prepared statements, and per-peer delivery state tracking.
+A fully decentralised, end-to-end encrypted peer-to-peer chat application built in **C++23** with Boost.Asio, libsodium, SQLite3, Protocol Buffers, and Kademlia DHT.
 
 ---
 
-## 🛠️ Technology Stack
+## Features
 
-| Component | Technology |
+| Feature | Status |
 |---|---|
-| **Language** | C++23 |
-| **Build System** | CMake >= 3.25 + Ninja |
-| **Package Manager** | vcpkg (Manifest mode) |
-| **Asynchronous I/O** | Boost.Asio |
-| **Cryptography** | libsodium |
-| **Persistence** | SQLite3 (WAL mode) |
-| **Serialization** | Protocol Buffers (protobuf) |
-| **Logging** | spdlog |
-| **Testing** | GoogleTest (GTest) |
+| End-to-end encrypted messaging (XChaCha20-Poly1305) | ✅ |
+| Mutual authentication (Ed25519) | ✅ |
+| Forward-secret key exchange (X25519 + HKDF-Blake2b) | ✅ |
+| ICE/NAT traversal (STUN + TURN + relay fallback) | ✅ |
+| Group chat with key rotation | ✅ |
+| File transfer with resumption (chunked, bitfield tracking) | ✅ |
+| Kademlia DHT peer discovery | ✅ |
+| Offline message store | ✅ |
+| SQLite WAL-mode persistence | ✅ |
+| Replay attack prevention (sliding window) | ✅ |
+| Multi-platform CI (Linux / Windows / macOS) | ✅ |
 
 ---
 
-## 📂 Project Structure
+## Architecture
 
 ```
-p2p-chat/
-├── vcpkg.json                  # Dependencies manifest
-├── CMakeLists.txt              # Root build configuration
-├── CMakePresets.json           # Presets for Release & Debug builds
-├── proto/                      # Protocol Buffer definitions
-├── include/p2p/
-│   ├── common/                 # Result<T>, Error, Types, Hex, ChunkBitfield, SecureMemory
-│   ├── domain/                 # Identity, Peer, Messaging, Delivery, Group, FileTransfer, DHT
-│   ├── security/               # Libsodium Crypto, AEAD, Session, Rekeying, ReplayWindow
-│   ├── persistence/            # DatabaseConnectionPool, SQLite Repositories (WAL)
-│   ├── networking/             # Asio Transports, Handshake, Connection, ConnectionManager, ICE
-│   ├── discovery/              # Kademlia DHT, RoutingTable, KBucket, StorageQuotaManager
-│   ├── application/            # MessagingService, GroupService, FileService, TransferManager
-│   ├── events/                 # Type-safe EventBus
-│   └── runtime/                # NodeRuntime, NodeBuilder, NodeAPI, TaskExecutor
-├── apps/p2p-node/              # Interactive CLI executable
-└── tests/                      # Unit & integration test suites
+┌────────────────────────────────────────────────────────────────┐
+│                         NodeAPI (Public Facade)                │
+├──────────┬──────────┬──────────┬───────────┬───────────────────┤
+│ Messaging│  Groups  │  Files   │    DHT    │  Identity/Peer    │
+│  Service │  Service │  Service │  Service  │  Manager          │
+├──────────┴──────────┴──────────┴───────────┴───────────────────┤
+│            Delivery Manager / Router / Tracker                 │
+├─────────────────────────────────────────────────────────────────┤
+│ Connection Manager │ ConnectionPool │ ConnectionFactory        │
+│        ICEAgent    │  STUN/TURN     │  Connectivity Checker    │
+├─────────────────────────────────────────────────────────────────┤
+│   TcpTransport │ UdpTransport │ QuicTransport (TCP-backed)    │
+├─────────────────────────────────────────────────────────────────┤
+│  SodiumHandshake │ SodiumCryptoProvider │ SecureSession        │
+├─────────────────────────────────────────────────────────────────┤
+│  SQLite Repositories │ DatabaseConnectionPool │ Migrations     │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Layer Dependency Rules
+
+- `p2p_domain` — **no external dependencies**; pure domain model, state machines, ports
+- `p2p_security` — libsodium only
+- `p2p_persistence` — SQLite3 + nlohmann_json only
+- `p2p_protocol` — protobuf only
+- `p2p_network` — Boost.Asio + p2p_security + p2p_protocol
+- `p2p_application` — orchestrates all layers
+- `p2p_node` — composition root
+
+---
+
+## Building
+
+### Prerequisites
+
+- CMake ≥ 3.25
+- C++23 capable compiler (GCC 13+, Clang 17+, MSVC 19.38+)
+- vcpkg
+
+### Quick Start
+
+```bash
+# Clone the repository
+git clone https://github.com/your-org/p2p_chat.git
+cd p2p_chat
+
+# Bootstrap vcpkg (first time)
+git clone https://github.com/microsoft/vcpkg.git
+./vcpkg/bootstrap-vcpkg.sh   # or .bat on Windows
+
+# Configure & build (Linux/macOS)
+cmake --preset linux-release \
+  -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build --preset linux-release --parallel
+
+# Configure & build (Windows)
+cmake --preset windows-release `
+  -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build --preset windows-release --parallel
+```
+
+### Run Tests
+
+```bash
+ctest --preset linux-release --output-on-failure
 ```
 
 ---
 
-## 🚀 Building & Running
+## Usage
 
-### 1. Prerequisites
-- C++23 compliant compiler (GCC 13+, Clang 16+, or MSVC 2022 v17.6+)
-- CMake >= 3.25 & Ninja
-- [vcpkg](https://vcpkg.io/) installed and `VCPKG_ROOT` environment variable configured.
-
-### 2. Configure & Build
 ```bash
-# Configure with vcpkg manifest mode
-cmake --preset default
+# Start a node on port 8888
+./chat_node --port 8888 --db node1.db --storage ./files_node1
 
-# Build all targets (libraries, executable, and tests)
-cmake --build --preset default
+# Start a second node and connect to the first
+./chat_node --port 9999 --db node2.db --bootstrap 127.0.0.1:8888
+
+# Interactive REPL commands
+/connect <peer-id-hex> <host:port>   # Connect to peer
+/msg <peer-id-hex> <message>         # Send direct message
+/group create MyGroup <peer-id-hex>  # Create group chat
+/group msg <group-id-hex> <message>  # Send group message
+/send <peer-id-hex> /path/to/file   # Transfer a file
+/peers                               # List known peers
+/id                                  # Print own peer ID
+/quit                                # Exit
 ```
 
-### 3. Run Unit Tests
-```bash
-ctest --preset default
+---
+
+## Security Design
+
+- **Key Exchange**: X25519 ephemeral Diffie-Hellman with forward secrecy per session
+- **Authentication**: Ed25519 mutual authentication during handshake
+- **Message Encryption**: XChaCha20-Poly1305 AEAD (libsodium `crypto_aead_xchacha20poly1305_ietf`)
+- **Nonce Derivation**: 24-byte nonces derived from 64-bit monotonic send sequence counter
+- **Replay Protection**: 64-bit sliding window per `ReceiveCryptoState`
+- **Group Crypto**: `crypto_secretbox_easy` (XSalsa20-Poly1305) with per-group symmetric key
+- **Key Rotation**: Group key rotated on every member add/remove event
+- **Path Traversal**: `LocalFileStorage` rejects `..` path components
+
+See [`docs/security/`](docs/security/) for detailed ADRs.
+
+---
+
+## Project Structure
+
+```
+p2p_chat/
+├── apps/chat_node/main.cpp          # CLI entry point
+├── cmake/                           # CMake modules
+├── docs/                            # Architecture Decision Records + docs
+├── include/p2p/                     # Public headers
+│   ├── api/NodeAPI.hpp              # Public facade
+│   ├── common/                      # Result<T>, Error, value objects
+│   ├── domain/                      # Domain model + ports (no deps)
+│   └── ports/                       # Repository/transport interfaces
+├── migrations/                      # SQLite schema migrations
+├── proto/                           # Protocol Buffer definitions
+├── src/p2p/
+│   ├── application/                 # Application services
+│   ├── composition/                 # NodeBuilder + NodeRuntime
+│   ├── infrastructure/
+│   │   ├── crypto/                  # libsodium adapters
+│   │   ├── filesystem/              # LocalFileStorage
+│   │   ├── networking/              # Transports + ConnectionManager + ICE
+│   │   ├── persistence/             # SQLite repositories
+│   │   ├── protocol/handlers/       # Message handlers
+│   │   └── serialization/           # BinaryFrameCodec + ProtoConverter
+│   └── common/                      # Value object implementations
+└── tests/
+    ├── unit/                        # Unit tests
+    ├── security/                    # Crypto tests
+    ├── persistence/                 # SQLite integration tests
+    └── protocol/                    # Frame codec tests
 ```
 
-### 4. Launching P2P Chat Nodes
-```bash
-# Launch Node 1 on port 4000
-./build/default/p2p_node 4000 node_4000.db
+---
 
-# Launch Node 2 on port 4001 in another terminal
-./build/default/p2p_node 4001 node_4001.db
-```
+## License
+
+MIT — see [LICENSE](LICENSE)

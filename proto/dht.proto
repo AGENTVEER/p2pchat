@@ -3,65 +3,42 @@ syntax = "proto3";
 package p2p.proto;
 
 import "common.proto";
-import "peer.proto";
-
-enum DHTMessageTypeProto {
-    DHT_PING = 0;
-    DHT_PONG = 1;
-    DHT_FIND_NODE = 2;
-    DHT_FIND_NODE_RESP = 3;
-    DHT_FIND_VALUE = 4;
-    DHT_FIND_VALUE_RESP = 5;
-    DHT_STORE = 6;
-    DHT_STORE_ACK = 7;
-}
 
 message ContactProto {
-    bytes node_id = 1; // 20 bytes
-    repeated PeerEndpointProto endpoints = 2;
-    int64 last_seen = 3;
-    uint32 fail_count = 4;
+  PeerIdProto node_id = 1;
+  repeated PeerEndpointProto endpoints = 2;
+  TimestampProto last_seen = 3;
+  uint32 fail_count = 4;
 }
 
 message DHTRecordProto {
-    bytes key = 1; // 20 bytes
-    bytes payload = 2;
-    int64 stored_at = 3;
-    int64 expires_at = 4;
-    bytes publisher_signature = 5; // 64 bytes
+  PeerIdProto key = 1;
+  bytes payload = 2;
+  TimestampProto stored_at = 3;
+  TimestampProto expires_at = 4;
+  bytes publisher_signature = 5; // 64 bytes Ed25519 signature
 }
 
 message DHTDatagramProto {
-    DHTMessageTypeProto type = 1;
-    bytes sender_id = 2;
-    bytes payload = 3;
-    bytes signature = 4;
-    bytes sender_pubkey = 5;
-}
+  enum Type {
+    PING = 0;
+    PONG = 1;
+    FIND_NODE = 2;
+    FIND_NODE_RESP = 3;
+    FIND_VALUE = 4;
+    FIND_VALUE_RESP = 5;
+    STORE = 6;
+    STORE_ACK = 7;
+  }
+  Type type = 1;
+  PeerIdProto sender_id = 2;
+  PublicKeyProto sender_pub_key = 3;
+  bytes signature = 4; // signature of (type || sender_id || payload || timestamp)
+  TimestampProto timestamp = 5;
 
-message FindNodeRequestProto {
-    bytes target_id = 1;
-}
-
-message FindNodeResponseProto {
-    repeated ContactProto closest_nodes = 1;
-}
-
-message FindValueRequestProto {
-    bytes key = 1;
-}
-
-message FindValueResponseProto {
-    bool has_value = 1;
-    DHTRecordProto record = 2;
-    repeated ContactProto closest_nodes = 3;
-}
-
-message StoreRequestProto {
-    DHTRecordProto record = 1;
-}
-
-message StoreResponseProto {
-    bool success = 1;
-    string error_message = 2;
+  // Payload variants
+  PeerIdProto target_id = 6;              // for FIND_NODE / FIND_VALUE
+  repeated ContactProto contacts = 7;     // for FIND_NODE_RESP
+  DHTRecordProto record = 8;              // for STORE / FIND_VALUE_RESP
+  bool success = 9;                       // for STORE_ACK
 }

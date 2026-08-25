@@ -1,34 +1,6 @@
-# P2P Chat Application — Refactored LLD (v7)
-
----
-
-## LLD Design Rules
-
-> These rules govern every dependency and abstraction decision in this design.
-
-- **NodeRuntime is the composition root.** All major services and infrastructure are wired explicitly by NodeBuilder.
-- **Application services do not depend on SQLite implementations.** They depend on repository interfaces only.
-- **Domain objects do not depend on networking.** `Message`, `Group`, `FileTransfer` are pure domain state.
-- **Protocol layer does not contain business logic.** Handlers decode frames and delegate to service interfaces.
-- **Connection owns transport + SecureSession + connection lifecycle** via `ConnectionStateMachine`.
-- **PeerManager owns peer-level coordination** (discovery, connect, disconnect, online state).
-- **MessagingService owns messaging use cases.** It delegates to `IDeliveryManager`; it does not touch transport directly.
-- **DeliveryManager owns delivery state; DeliveryRouter owns delivery path selection.** Group chat message state tracks ACKs on a per-peer basis.
-- **TransferManager owns file-transfer lifecycle** (chunking, ACK, sliding-window backpressure, reassembly). `FileTransfer` uses a chunk bitfield to track out-of-order chunks. FileService is the public API only.
-- **KademliaService owns DHT-level operations.** KademliaProtocol handles connectionless datagrams directly via a global UDP socket. `DHTStorage` enforces strict per-peer storage quotas.
-- **ICEAgent owns NAT traversal.** `IICEAgent.establish()` returns a fully hole-punched `ITransport` directly.
-- **IConnectionListener is the boundary between connection infrastructure and protocol handling.** `MessageHandlerRegistry` dispatches valid frames to `TaskExecutor`.
-- **Database Connection Pool** serializes concurrent SQLite writes from the `TaskExecutor` to prevent `SQLITE_BUSY` errors.
-- **EventBus is for domain events only**, not general-purpose dependency injection.
-- **Prefer composition over inheritance.**
-- **Introduce interfaces only at genuine variation boundaries.**
-- **Concurrency ownership is explicit** — see the Concurrency Ownership Summary at the end.
-
----
+# P2P Chat Application
 
 ## 1. System / Composition Root
-
-> `NodeBuilder` is the composition root. `NodeRuntime` explicitly owns all major services and shared infrastructure, including the global `TaskExecutor` and DHT `IDatagramSocket`. No service locator exists. `NodeAPI.eventBus()` returns `IEventSubscriber` so external consumers can only subscribe, not publish.
 
 ```mermaid
 classDiagram
@@ -58,17 +30,17 @@ classDiagram
     }
 
     class NodeRuntime {
-        -IdentityService   identityService
-        -ProfileService    profileService
-        -PeerManager       peerManager
-        -MessagingService  messagingService
-        -GroupService      groupService
-        -FileService       fileService
-        -ConnectionManager connectionManager
-        -KademliaService   kademliaService
-        -EventBus          eventBus
-        -TaskExecutor      taskExecutor
-        -IDatagramSocket   dhtSocket
+        +IdentityService   identityService
+        +ProfileService    profileService
+        +PeerManager       peerManager
+        +MessagingService  messagingService
+        +GroupService      groupService
+        +FileService       fileService
+        +ConnectionManager connectionManager
+        +KademliaService   kademliaService
+        +EventBus          eventBus
+        +TaskExecutor      taskExecutor
+        +IDatagramSocket   dhtSocket
         +start() Result~void~
         +stop()  Result~void~
     }
@@ -97,25 +69,21 @@ classDiagram
     NodeAPI --> NodeRuntime
 ```
 
----
 
 ## 2. Identity & Profile
-
-> `IdentityService` strictly handles cryptography (`ISigner`) and the in-memory `KeyPair`. `ProfileService` handles the mutable user-facing `IdentityProfile`. `IIdentityRepository` returns the full `KeyPair` so the service can actually sign payloads. Private key material is encapsulated in `KeyPair` and never logged or serialized onto the wire.
 
 ```mermaid
 classDiagram
     direction TB
 
     class NodeIdentity {
-        +PeerId    peerId
+        +PeerId peerId
         +PublicKey publicKey
     }
 
     class KeyPair {
         +NodeIdentity identity
-        -bytes32      privateKey
-        +sign(data : bytes) bytes64
+        -bytes32 privateKey
     }
 
     class IdentityProfile {
@@ -128,17 +96,23 @@ classDiagram
         +verify(data : bytes, sig : bytes64, pubKey : PublicKey) bool
     }
 
-    class IdentityService {
-        -KeyPair             keyPair
-        -IIdentityRepository repo
-        +loadOrCreate() Result~void~
+    class Signer {
+        -KeyPair keyPair
         +sign(data : bytes) bytes64
         +verify(data : bytes, sig : bytes64, pubKey : PublicKey) bool
+    }
+
+    class IdentityService {
+        -KeyPair keyPair
+        -IIdentityRepository repo
+        -ISigner signer
+        +loadOrCreate() Result~void~
+        +getSigner() ISigner
         +getIdentity() NodeIdentity
     }
 
     class ProfileService {
-        -IdentityProfile    profile
+        -IdentityProfile profile
         -IProfileRepository repo
         +loadOrCreate() Result~void~
         +updateAlias(alias : string) Result~void~
@@ -159,8 +133,10 @@ classDiagram
         +exists() bool
     }
 
-    ISigner <|.. IdentityService
+    ISigner <|.. Signer
+    Signer o-- KeyPair
     IdentityService *-- KeyPair
+    IdentityService *-- Signer
     KeyPair *-- NodeIdentity
     IdentityService --> IIdentityRepository
 
@@ -168,11 +144,8 @@ classDiagram
     ProfileService --> IProfileRepository
 ```
 
----
 
 ## 3. Peer Management
-
-> `PeerManager` is the single entry point for all peer-level operations. It coordinates discovery (via `IPeerDiscovery`), persistence (via `IPeerRepository`), and connection lifecycle (via `ConnectionManager`).
 
 ```mermaid
 classDiagram
@@ -226,11 +199,8 @@ classDiagram
     PeerRecord  *-- PeerEndpoint
 ```
 
----
 
 ## 4. Connection Management
-
-> `ConnectionManager` owns all active connections via `ConnectionPool` (thread-safe) and implements `IFrameSender`. It manages an array of `IServerTransport`s, enabling the node to listen on multiple protocols (e.g. TCP + QUIC) simultaneously. `Connection` drives the `REKEY` logic explicitly.
 
 ```mermaid
 classDiagram
@@ -342,11 +312,8 @@ classDiagram
     ConnectionFactory --> IHandshake
 ```
 
----
 
 ## 5. Security / Handshake
-
-> `Handshake` depends on `ISigner` to decouple security from identity management. `IKeyExchange` generates keys at construction time. `ICryptoProvider` is owned by `SecureSession`. `SecureSession` explicitly delegates transmission of `REKEY` frames to the owning `Connection`.
 
 ```mermaid
 classDiagram
@@ -449,11 +416,8 @@ classDiagram
     ReceiveCryptoState *-- SessionKey
 ```
 
----
 
 ## 6. Transport
-
-> A single `ITransport` interface covers all connection-oriented transport types. `IServerTransport` listens for inbound peers. `IDatagramSocket` is a distinct interface for connectionless, globally bound UDP (used by Kademlia). Factory implements OCP.
 
 ```mermaid
 classDiagram
@@ -511,11 +475,8 @@ classDiagram
     ITransportFactory <|.. TransportFactory
 ```
 
----
 
 ## 7. ICE / NAT Traversal
-
-> ICE Agent logic strictly separates candidates, checklists, and connectivity checks. Crucially, `IICEAgent.establish()` returns an active `ITransport` directly upon successful hole-punching. The socket used to negotiate STUN/TURN is preserved and handed to the application, eliminating NAT ephemeral port reallocation errors.
 
 ```mermaid
 classDiagram
@@ -622,11 +583,8 @@ classDiagram
     ICECheckList            *-- ICECandidatePair
 ```
 
----
 
 ## 8. Messaging / Conversation
-
-> `MessagingService` delegates to `IDeliveryManager`. `IMessagingService` includes `handleTyping()`.
 
 ```mermaid
 classDiagram
@@ -712,11 +670,8 @@ classDiagram
     Message --> Conversation
 ```
 
----
 
 ## 9. Delivery
-
-> `IDeliveryManager` owns state; `DeliveryRouter` owns path selection. Strategies route envelopes by querying `ConnectionManager`. `DeliveryRecord` now correctly maps `PeerId -> DeliveryState` to robustly track group chat message delivery without dropping ACKs from multiple peers.
 
 ```mermaid
 classDiagram
@@ -808,11 +763,8 @@ classDiagram
     RelayDeliveryStrategy  --> ConnectionManager
 ```
 
----
 
 ## 10. Group Chat
-
-> `GroupService` leverages `IDeliveryManager` to distribute `GROUP_KEY_UPDATE` messages, maintaining offline-routing and ACK capabilities for critical keys. `GroupKeyManager` handles application-layer encryption for group payloads.
 
 ```mermaid
 classDiagram
@@ -895,11 +847,8 @@ classDiagram
     GroupKeyManager --> IGroupKeyRepository
 ```
 
----
 
 ## 11. File Transfer
-
-> `TransferManager` relies on `IFrameSender` (DIP) and explicitly models a `slidingWindow` to provide backpressure. `FileTransfer` uses `ChunkBitfield` instead of a single integer counter to properly track out-of-order chunk arrivals and resume partial transfers securely without data corruption.
 
 ```mermaid
 classDiagram
@@ -1068,11 +1017,8 @@ classDiagram
     IFileStorage ..> IFileWriter : creates
 ```
 
----
 
 ## 12. DHT / Kademlia
-
-> DHT protocol routes connectionless UDP packets directly from `IDatagramSocket`. It bypasses `MessageHandlerRegistry`. `KademliaProtocol` uses `ISigner` to sign outgoing datagrams and verify incoming ones (Eclipse Attack mitigation). `StorageQuotaManager` ensures the node's disk and RAM cannot be exhausted by malicious `STORE` RPCs.
 
 ```mermaid
 classDiagram
@@ -1127,22 +1073,11 @@ classDiagram
     class LruEvictionPolicy
     class LeastReliableEvictionPolicy
 
-    class StorageQuotaManager {
-        -u32 maxBytesPerPeer
-        -u64 globalMaxBytes
-        +canStore(peerId : PeerId, size : u32) bool
-        +recordStored(peerId : PeerId, size : u32) void
-        +recordEvicted(peerId : PeerId, size : u32) void
-    }
-
     class DHTStorage {
         -map~PeerId, DHTRecord~ records
-        -StorageQuotaManager    quotaManager
-        -ISigner                signer
         +put(key : PeerId, record : DHTRecord) Result~void~
         +get(key : PeerId) Result~DHTRecord~
         +removeExpired() void
-        -verifyPublisherSignature(record : DHTRecord) bool
     }
 
     class DHTRecord {
@@ -1163,14 +1098,11 @@ classDiagram
 
     class KademliaProtocol {
         -IDatagramSocket socket
-        -ISigner         signer
         +ping(contact : Contact) Result~void~
         +findNode(contact : Contact, target : PeerId) Result~Contact[]~
         +findValue(contact : Contact, key : PeerId) Result~DHTRecord~
         +store(contact : Contact, record : DHTRecord) Result~void~
         +onDatagramReceived(endpoint : PeerEndpoint, data : bytes) void
-        -signDatagram(payload : bytes) bytes64
-        -verifyDatagram(data : bytes) bool
     }
 
     class IPeerDiscovery {
@@ -1178,10 +1110,6 @@ classDiagram
     }
 
     class IDatagramSocket {
-        <<interface>>
-    }
-    
-    class ISigner {
         <<interface>>
     }
 
@@ -1198,23 +1126,14 @@ classDiagram
     RoutingTable    *-- KBucket
     KBucket         *-- Contact
     KBucket         --> IKBucketEvictionPolicy
-    
     DHTStorage      *-- DHTRecord
-    DHTStorage      *-- StorageQuotaManager
-    DHTStorage      --> ISigner
-    
     LookupService   --> KademliaProtocol
     LookupService   --> RoutingTable
-    
     KademliaProtocol --> IDatagramSocket
-    KademliaProtocol --> ISigner
 ```
 
----
 
 ## 13. Frame / Protocol Layer
-
-> `Frame` explicitly accommodates cryptographic fields (`nonce`, `authTag`) so `BinaryFrameCodec` can correctly serialize `EncryptedPayload` onto the wire. `MessageHandlerRegistry` dispatches decoded frames to `TaskExecutor`.
 
 ```mermaid
 classDiagram
@@ -1319,7 +1238,6 @@ classDiagram
     MessageHandlerRegistry --> TaskExecutor
 ```
 
----
 
 ## 14. Event System
 
@@ -1413,11 +1331,8 @@ classDiagram
     EventBus ..> SubscriptionId
 ```
 
----
 
 ## 15. Persistence
-
-> Repository interfaces belong to the domain layer. SQLite implementations are infrastructure. `NodeBuilder` creates `DatabaseConnectionPool` (or a multiplexed thread-safe connection) and injects it into all repositories to prevent `SQLITE_BUSY` errors during concurrent network dispatching.
 
 ```mermaid
 classDiagram
@@ -1549,11 +1464,8 @@ classDiagram
     DatabaseConnectionPool ..> DatabaseConnection : creates/manages
 ```
 
----
 
 ## 16. Shared Value Objects / Enums
-
-> Pure value objects and enumerations. No dependencies on any other module.
 
 ```mermaid
 classDiagram
@@ -1751,8 +1663,6 @@ classDiagram
     }
 ```
 
----
-
 ## Concurrency Ownership Summary
 
 | Component | Synchronisation Contract |
@@ -1770,14 +1680,3 @@ classDiagram
 | `DHTStorage` | Internally synchronised — concurrent puts, gets, and expiry sweeps, bounds checking via `StorageQuotaManager` |
 | `DatabaseConnectionPool` | Internally synchronised — ensures `SQLITE_BUSY` contention is resolved by assigning unique, isolated connections or multiplexing safe writes |
 | `MessageHandlerRegistry`| Thread-safe listener registration; incoming frames are dispatched asynchronously to `TaskExecutor` |
-
----
-
-## Change Log (v6 → v7)
-
-| # | Issue | Change Applied |
-|---|---|---|
-| 1 | Group Chat Message ACKs | Updated `DeliveryRecord` to internally map `PeerId -> DeliveryState`, ensuring proper tracking of ACKs from multiple peers without dropping state for offline targets. |
-| 2 | Sliding Window Data Corruption | Replaced `chunksDone` integer in `FileTransfer` with a `ChunkBitfield` capable of tracking out-of-order chunks sent concurrently by the backpressure sliding window. |
-| 3 | DHT DoS Vector Exhaustion | Added `StorageQuotaManager` to `DHTStorage` and mandated signature verification in `KademliaProtocol` to prevent malicious nodes from consuming infinite disk/RAM via junk `STORE` RPCs. |
-| 4 | SQLite Write Contention | Abstracted the singleton `Database` into a `DatabaseConnectionPool` to serialize and manage concurrent writes dispatched by the `TaskExecutor` thread pool, preventing `SQLITE_BUSY` crashes. |
