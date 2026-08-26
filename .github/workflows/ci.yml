@@ -34,7 +34,7 @@ jobs:
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgGitCommitId: '6af9d9de39825b5c1afa62f11c187e093b31922e'
+          vcpkgGitCommitId: 'ddd0023b0eee70986e42ed49d9d4afb8098f212e'
           vcpkgJsonGlob: 'vcpkg.json'
 
       - name: Cache vcpkg binary packages
@@ -94,7 +94,7 @@ jobs:
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgGitCommitId: '6af9d9de39825b5c1afa62f11c187e093b31922e'
+          vcpkgGitCommitId: 'ddd0023b0eee70986e42ed49d9d4afb8098f212e'
 
       - name: Configure with clang-tidy
         run: >
@@ -128,7 +128,7 @@ jobs:
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgGitCommitId: '6af9d9de39825b5c1afa62f11c187e093b31922e'
+          vcpkgGitCommitId: 'ddd0023b0eee70986e42ed49d9d4afb8098f212e'
 
       - name: Configure with sanitizers
         env:
