@@ -57,7 +57,7 @@ jobs:
       # macOS: install ninja
       - name: Install system dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja cmake
+        run: brew install ninja cmake autoconf automake libtool pkg-config
 
       - name: Configure
         run: >
